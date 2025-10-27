@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Self-Driving Car Simulation</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Orbitron:wght@400..900&display=swap');
+        body { margin: 0; overflow: hidden; user-select: none; }
+        canvas { display: block; width: 100%; height: 100vh; opacity: 0; transition: opacity 0.5s ease-in-out; }
+        #stats {
+            position: fixed;
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 24px;
+            line-height: 30px;
+            background-image: linear-gradient(140deg, rgba(0, 0, 0, 0.525), transparent);
+            padding: 20px;
+            z-index: 100;
+            width: 500px;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        #stopBtn {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            z-index: 150;
+            padding: 10px 20px;
+            background: #ff0000;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 16px;
+            display: none;
+            box-shadow: #0000004f 0px 2px 25px;
+            border-radius: 0px;
+            transition: all 0.3s ease-in-out;
+        }
+
+        #stopBtn:hover {
+            background: #e25757;
+            box-shadow: #e25757 0px 2px 25px;
+            border-radius: 2px;
+        }
+        #welcome {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            opacity: 1;
+            transition: opacity 0.5s ease-in-out;
+        }
+        #welcome-content {
+            text-align: center;
+        }
+        #welcome h1 {
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+        #welcome p {
+            font-size: 18px;
+            margin-bottom: 30px;
+        }
+        #startBtn {
+            padding: 15px 30px;
+            font-size: 20px;
+            background: #ff0000;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-family: 'Orbitron', sans-serif;
+            box-shadow: #0000004f 0px 2px 25px;
+            border-radius: 0px;
+            transition: all 0.3s ease-in-out;
+        }
+
+        #startBtn:hover {
+            background: #e25757;
+            box-shadow: #e25757 0px 2px 25px;
+            border-radius: 2px;
+        }
+        #thankYou {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        #thankYou-content {
+            text-align: center;
+        }
+        #thankYou h1 {
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+        #thankYou p {
+            font-size: 18px;
+            margin-bottom: 30px;
+        }
+        #restartBtn {
+            padding: 15px 30px;
+            font-size: 20px;
+            background: #ff0000;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-family: 'Orbitron', sans-serif;
+            box-shadow: #0000004f 0px 2px 25px;
+            border-radius: 0px;
+            transition: all 0.3s ease-in-out;
+        }
+
+        #restartBtn:hover {
+            background: #e25757;
+            box-shadow: #e25757 0px 2px 25px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="welcome">
+        <div id="welcome-content">
+            <h1>Welcome to Self-Driving Car Simulation</h1>
+            <p>Press Start to begin the simulation.</p>
+            <button id="startBtn">Start Simulation</button>
+        </div>
+    </div>
+    <div id="thankYou">
+        <div id="thankYou-content">
+            <h1>Thank You!</h1>
+            <p>Samarthya Rindani • Advay Pednekar • Aneesh Paranjape</p>
+            <button id="restartBtn">Restart Simulation</button>
+        </div>
+    </div>
+    <button id="stopBtn">Stop Simulation</button>
+    <div id="stats"></div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x87CEEB, 100, 500); // Adjusted fog to make background more visible
+        scene.background = new THREE.Color(0x87CEEB); // Light blue sky
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.domElement.id = 'simulationCanvas';
+        document.body.appendChild(renderer.domElement);
+
+        // Lighting for realism
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(0, 10, 0);
+        scene.add(dirLight);
+
+        // LA Skyline Background - using a valid URL
+        const textureLoader = new THREE.TextureLoader();
+        const skylineTexture = textureLoader.load('https://images.unsplash.com/photo-1556830997-36d8a259ed7c?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=1170');
+        const skylineGeometry = new THREE.PlaneGeometry(550, 300); // Larger plane
+        const skylineMaterial = new THREE.MeshBasicMaterial({ map: skylineTexture });
+        const skyline = new THREE.Mesh(skylineGeometry, skylineMaterial);
+        skyline.position.set(0, -20, 100); // Adjusted position for better visibility
+        skyline.rotation.y = Math.PI; // Face the camera
+        scene.add(skyline);
+
+        // Road geometry with texture
+        const roadGeometry = new THREE.PlaneGeometry(20, 1000);
+        const roadTexture = textureLoader.load('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_diff_2k.jpg');
+        roadTexture.wrapS = roadTexture.wrapT = THREE.RepeatWrapping;
+        roadTexture.repeat.set(4, 50); // Tile for road scale
+        const roadMaterial = new THREE.MeshLambertMaterial({ map: roadTexture });
+        const road = new THREE.Mesh(roadGeometry, roadMaterial);
+        road.rotation.x = -Math.PI / 2;
+        scene.add(road);
+
+        // Lane positions (boundaries) and centers
+        const lanePositions = [-8.33, -5, -1.67, 1.67, 5, 8.33]; // Markings
+        const laneCenters = [-6.665, -3.335, 0, 3.335, 6.665]; // Centers for 3 lanes each side
+
+        // Lane markings array
+        const laneMarkings = [];
+
+        // Lane markings
+        lanePositions.forEach(pos => {
+            const laneGeometry = new THREE.PlaneGeometry(0.2, 1000);
+            const laneMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const lane = new THREE.Mesh(laneGeometry, laneMaterial);
+            lane.rotation.x = -Math.PI / 2;
+            lane.position.x = pos;
+            scene.add(lane);
+            laneMarkings.push(lane);
+        });
+
+        // Fallback simple box car (very basic, for extreme error cases)
+        function createFallbackCar(color = 0xff0000) {
+            const geometry = new THREE.BoxGeometry(2, 1, 4);
+            const material = new THREE.MeshLambertMaterial({ color });
+            const car = new THREE.Mesh(geometry, material);
+            car.position.y = 0.5;
+            return car;
+        }
+
+        // Function to create a more realistic primitive-based car model
+        function createCar(color = 0xff0000, scale = 1) {
+            const group = new THREE.Group();
+
+            // Main body
+            const bodyGeometry = new THREE.BoxGeometry(1.9 * scale, 1 * scale, 3 * scale);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ color });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 0.6 * scale;
+            group.add(body);
+
+            // Cabin (smaller box on top)
+            const cabinGeometry = new THREE.BoxGeometry(1.8 * scale, 1.3 * scale, 2 * scale);
+            const cabinMaterial = new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(0.8) }); // Slightly darker for contrast
+            const cabin = new THREE.Mesh(cabinGeometry, cabinMaterial);
+            cabin.position.set(0, 1.7 * scale, 0);
+            group.add(cabin);
+
+            // Wheels (cylinders)
+            const wheelGeometry = new THREE.CylinderGeometry(0.4 * scale, 0.4 * scale, 0.3 * scale);
+            const wheelMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const wheelPositions = [
+                { x: 1 * scale, y: 0.5, z: 1 * scale },
+                { x: -1 * scale, y: 0.5, z: 1 * scale },
+                { x: 1 * scale, y: 0.5, z: -1 * scale },
+                { x: -1 * scale, y: 0.5, z: -1 * scale }
+            ];
+            wheelPositions.forEach(pos => {
+                const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
+                wheel.position.set(pos.x, pos.y, pos.z);
+                wheel.rotation.z = Math.PI / 2; // Orient as wheel
+                group.add(wheel);
+            });
+
+            group.position.y = 0;
+            return group;
+        }
+
+        let playerCar = null;
+
+        // Create player car (larger red "Tesla-like")
+        playerCar = createCar(0xff0000, 1.2);
+        playerCar.position.x = 0;
+        playerCar.position.z = 0;
+        scene.add(playerCar);
+
+        // Initial camera position (will be updated in loop)
+        camera.position.set(0, 20, 0);
+        camera.lookAt(0, 0, 50);
+
+        // Traffic array
+        const traffic = [];
+
+        // Persistent target lane for car
+        let targetLaneX = 0; // Start in center lane
+
+        // Lane change timer for occasional changes
+        let laneChangeTimer = 0;
+        let laneChangeInterval = 600 + Math.random() * 1200; // 10-30 seconds at 60fps
+
+        // Physics constants (adjusted for per-frame updates assuming ~60 FPS)
+        const DT = 1/60; // Retained for reference but not used in updates
+        const ACCELERATION = 0.003; // Reduced for smoother acceleration
+        const BRAKE_FORCE = 0.0005; // Further reduced for even smoother braking
+        const EMERGENCY_BRAKE_FORCE = 0.1; // Strong force for emergency braking
+        const FRICTION = 0.0005; // Per-frame friction
+        const STEER_SPEED = 0.005; // Steering multiplier
+        const CAR_LENGTH = 4;
+        const CAR_WIDTH = 2;
+        const SPEED_SCALE = 150; // Arbitrary scale to convert velocity to "mph" (e.g., 0.15 -> ~9 mph, adjust as needed)
+        const STOP_DISTANCE = 15; // Increased distance to stop before signal for better anticipation
+
+        // Player car physics
+        let playerVelocityZ = 0;
+        let playerVelocityX = 0;
+        let playerSteeringAngle = 0;
+        let isLaneChanging = false;
+
+        // Simulation control
+        let isRunning = false;
+        let animationId;
+
+        // Stats display
+        const statsDiv = document.getElementById('stats');
+        function updateStats() {
+            const currentLaneIndex = laneCenters.reduce((bestIdx, center, idx, arr) => 
+                Math.abs(center - (playerCar ? playerCar.position.x : 0)) < Math.abs(arr[bestIdx] - (playerCar ? playerCar.position.x : 0)) ? idx : bestIdx, 0
+            );
+            const speed = Math.round(playerVelocityZ * SPEED_SCALE);
+            const steering = Math.round(playerSteeringAngle * 180 / Math.PI);
+            statsDiv.innerHTML = `
+                Speed: ${speed} mph<br>
+                Lane: ${currentLaneIndex + 1}/5<br>
+                Steering: ${steering}°<br>
+                Velocity X: ${playerVelocityX.toFixed(3)}<br>
+                Target Lane X: ${targetLaneX.toFixed(2)}
+            `;
+        }
+
+        // Function to create traffic
+        function createTraffic() {
+            const randomColor = Math.random() * 0xffffff;
+            const randomScale = 0.9 + Math.random() * 0.3; // Slight size variation for variety
+            let trafficCar = createCar(randomColor, randomScale);
+
+            // Assign to one of the 5 lanes (centers)
+            const laneIndex = Math.floor(Math.random() * 5);
+            const x = laneCenters[laneIndex];
+
+            // Find safe z position to avoid overlap
+            let z;
+            let attempts = 0;
+            const maxAttempts = 50;
+            let tooClose; // Declare here to avoid scope issues
+            do {
+                z = 10 + Math.random() * 80; // 10 to 90
+                tooClose = false;
+                traffic.forEach(existing => {
+                    const dx = Math.abs(existing.position.x - x);
+                    const dz = Math.abs(existing.position.z - z);
+                    if (dx < CAR_WIDTH + 1 && dz < CAR_LENGTH + 2) {
+                        tooClose = true;
+                    }
+                });
+                attempts++;
+            } while (tooClose && attempts < maxAttempts);
+            if (attempts >= maxAttempts) {
+                z = 100 + Math.random() * 50; // Place far if can't find spot
+            }
+
+            trafficCar.position.x = x;
+            trafficCar.position.z = z;
+            const isRash = Math.random() < 0.2; // 20% chance of being a rash driver
+            let baseSpeed;
+            let laneChangeInterval;
+            if (isRash) {
+                baseSpeed = 0.15 + Math.random() * 0.1; // Even faster for more aggressive rash drivers
+                laneChangeInterval = 150 + Math.random() * 300; // Much more frequent lane changes
+            } else {
+                baseSpeed = 0.08 + Math.random() * 0.06; // Normal
+                laneChangeInterval = 900 + Math.random() * 1800;
+            }
+            const data = { 
+                baseSpeed: baseSpeed, 
+                targetSpeed: baseSpeed,
+                velocityZ: baseSpeed * 0.5, // Start at half speed
+                velocityX: 0,
+                steeringAngle: 0,
+                initialLaneIndex: laneIndex,
+                targetLaneX: x,
+                isLaneChanging: false,
+                laneChangeTimer: Math.random() * laneChangeInterval,
+                laneChangeInterval: laneChangeInterval,
+                isRash: isRash
+            };
+            trafficCar.userData = data;
+            scene.add(trafficCar);
+            traffic.push(trafficCar);
+        }
+
+        // Create initial traffic
+        for (let i = 0; i < 15; i++) { // More traffic
+            createTraffic();
+        }
+
+        // Traffic signals and crosswalks tied together
+        const signalGroups = []; // Groups containing signal and crosswalk
+
+        let nextSignalZ = 50; // Start far
+
+        // Function to create signal and crosswalk at same z
+        function createSignalGroup() {
+            const group = new THREE.Group();
+            group.position.z = nextSignalZ;
+            nextSignalZ += 100 + Math.random() * 50; // Far apart
+
+            // Pole for realistic signal
+            const poleGeometry = new THREE.CylinderGeometry(0.1, 0.1, 4);
+            const poleMaterial = new THREE.MeshLambertMaterial({ color: 0x666666 });
+            const pole = new THREE.Mesh(poleGeometry, poleMaterial);
+            pole.position.y = 2;
+            pole.position.x = 9; // Right side of road
+            group.add(pole);
+
+            // Unified signal on pole top
+            const signalGeometry = new THREE.BoxGeometry(0.5, 0.5, 1); // More realistic box
+            const signalMaterial = new THREE.MeshLambertMaterial({ color: 0xff0000 });
+            const signal = new THREE.Mesh(signalGeometry, signalMaterial);
+            signal.position.y = 3.5;
+            signal.position.x = 9;
+            signal.position.z = -1; // Slightly forward on pole
+            signal.state = 'red'; // red, yellow, green
+            signal.timer = 0;
+            signal.nextState = 'green';
+            signal.stateDurations = { red: 1800, green: 1800, yellow: 180 }; // Frames at 60fps: ~30s, 30s, 3s
+            group.add(signal);
+
+            // Crosswalk at group z
+            const numStripes = 5;
+            const stripeWidth = 0.9;
+            const gap = 0.5;
+            const step = stripeWidth + gap;
+            const totalLength = numStripes * stripeWidth + (numStripes - 1) * gap;
+            const startZ = -totalLength / 2; // Centered
+
+            for (let i = 0; i < numStripes; i++) {
+                const stripeGeometry = new THREE.PlaneGeometry(20, stripeWidth);
+                const stripeMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const stripe = new THREE.Mesh(stripeGeometry, stripeMaterial);
+                stripe.rotation.x = -Math.PI / 2;
+                stripe.position.z = startZ + i * step;
+                group.add(stripe);
+            }
+
+            scene.add(group);
+            signalGroups.push({ group, signal });
+        }
+
+        // Create initial signal groups far apart
+        for (let i = 0; i < 4; i++) {
+            createSignalGroup();
+        }
+
+        // Pedestrians array
+        const pedestrians = [];
+
+        // Function to create pedestrian
+        function createPedestrian() {
+            const pedGeometry = new THREE.BoxGeometry(0.5, 1.8, 0.5); // Simple pedestrian figure
+            const pedMaterial = new THREE.MeshLambertMaterial({ color: 0x0000ff });
+            const pedestrian = new THREE.Mesh(pedGeometry, pedMaterial);
+            pedestrian.position.y = 0.9; // Half height
+
+            // Start from side and cross to opposite side
+            pedestrian.position.x = Math.random() < 0.5 ? -11 : 11;
+            pedestrian.targetX = pedestrian.position.x < 0 ? 11 : -11;
+            pedestrian.direction = Math.sign(pedestrian.targetX - pedestrian.position.x);
+            if (pedestrian.direction === 0) pedestrian.direction = 1; // Fallback
+            pedestrian.position.z = Math.random() * 30 + 5; // Ahead, 5-35
+            pedestrian.speed = 0.02 + Math.random() * 0.01; // Walking speed per frame
+            pedestrian.dodgeSpeed = 0; // Additional forward speed for dodging
+            scene.add(pedestrian);
+            pedestrians.push(pedestrian);
+        }
+
+        // Create initial pedestrians
+        for (let i = 0; i < 3; i++) {
+            createPedestrian();
+        }
+
+        // Spawn new pedestrians periodically
+        setInterval(() => {
+            if (Math.random() < 0.3) { // 30% chance per interval
+                createPedestrian();
+            }
+        }, 10000); // Every 10 seconds
+
+        // Animation loop
+        function animate() {
+            if (!isRunning) {
+                if (animationId) {
+                    cancelAnimationFrame(animationId);
+                }
+                return;
+            }
+            animationId = requestAnimationFrame(animate);
+
+            // Car fixed at z=0, x varies
+            const currentCarPos = playerCar ? playerCar.position : { x: 0, z: 0 };
+
+            // Update camera to fixed position above the vehicle
+            if (playerCar) {
+                camera.position.set(currentCarPos.x, 2, currentCarPos.z);
+                camera.lookAt(currentCarPos.x, 0, currentCarPos.z + 100);
+            } else {
+                // Fallback camera if no player car
+                camera.position.set(0, 2, 0);
+                camera.lookAt(0, 0, 100);
+            }
+
+            // Check for red light ahead (closer detection for precise stopping)
+            let redLightAhead = false;
+            let closestRedZ = Infinity;
+            signalGroups.forEach(sg => {
+                const dz = sg.group.position.z - currentCarPos.z;
+                if (dz > 0 && dz < STOP_DISTANCE && sg.signal.state === 'red') {
+                    redLightAhead = true;
+                    closestRedZ = Math.min(closestRedZ, dz);
+                }
+            });
+
+            // Update signal groups
+            const groupsToRemove = [];
+            signalGroups.forEach((sg, index) => {
+                const s = sg.signal;
+                s.timer++;
+                const duration = s.stateDurations[s.state];
+                if (s.timer > duration) {
+                    s.state = s.nextState;
+                    if (s.state === 'green') s.nextState = 'yellow';
+                    else if (s.state === 'yellow') s.nextState = 'red';
+                    else s.nextState = 'green';
+                    s.timer = 0;
+                    if (s.state === 'red') {
+                        s.material.color.setHex(0xff0000);
+                    } else if (s.state === 'green') {
+                        s.material.color.setHex(0x00ff00);
+                    } else {
+                        s.material.color.setHex(0xffff00);
+                    }
+                }
+                // Move group backward by car velocity
+                sg.group.position.z -= playerVelocityZ;
+                if (sg.group.position.z < -2) {
+                    groupsToRemove.push(index);
+                }
+            });
+            // Remove after iteration
+            groupsToRemove.reverse().forEach(index => {
+                scene.remove(signalGroups[index].group);
+                signalGroups.splice(index, 1);
+            });
+            // Create new far ahead
+            if (groupsToRemove.length > 0) {
+                const maxZ = Math.max(...signalGroups.map(sg => sg.group.position.z), 50);
+                nextSignalZ = maxZ + 200 + Math.random() * 50;
+                createSignalGroup();
+            }
+
+            // Move road backward and reset
+            road.position.z -= playerVelocityZ;
+            if (road.position.z <= -500) {
+                road.position.z += 1000;
+            }
+
+            // Move lane markings backward and reset (to prevent flickering)
+            laneMarkings.forEach(lane => {
+                lane.position.z -= playerVelocityZ;
+                if (lane.position.z <= -500) {
+                    lane.position.z += 1000;
+                }
+            });
+
+            // Update traffic physics - relative to car (also smoothed, with lane/speed changes)
+            const trafficToRemove = [];
+            traffic.forEach((t, index) => {
+                const data = t.userData;
+
+                // Occasional speed variation for realism
+                if (Math.random() < 0.001) { // Rare speed adjustment
+                    data.baseSpeed = Math.max(0.05, data.baseSpeed + (Math.random() - 0.5) * 0.03);
+                }
+
+                // Signal adjustment relative to traffic position (closer stop)
+                let targetSpeed = data.baseSpeed;
+                signalGroups.forEach(sg => {
+                    const distanceAhead = sg.group.position.z - t.position.z;
+                    if (distanceAhead > 0 && distanceAhead < STOP_DISTANCE) {
+                        const s = sg.signal;
+                        if (s.state === 'red') {
+                            targetSpeed = data.isRash ? 0.06 : 0; // Rash drivers even less stop on red
+                        } else if (s.state === 'yellow') {
+                            targetSpeed = data.isRash ? data.baseSpeed * 0.9 : 0.02; // Rash almost full speed on yellow
+                        }
+                    }
+                });
+                data.targetSpeed = targetSpeed;
+
+                // Smoother Acceleration/Braking for traffic
+                let accel = (targetSpeed - data.velocityZ) * ACCELERATION * (data.isRash ? 2 : 1); // Rash accelerate faster
+                if (targetSpeed === 0 && data.velocityZ > 0) {
+                    accel -= data.velocityZ * (data.isRash ? 0.001 : 0.005); // Rash brake much less
+                }
+                data.velocityZ += accel;
+                data.velocityZ *= (1 - FRICTION * (data.isRash ? 0.5 : 1)); // Less friction for rash
+                data.velocityZ = Math.max(0, data.velocityZ); // No reverse
+
+                if (data.velocityZ < 0.01) data.isLaneChanging = false; // Stop lane changes if stopped
+
+                // Front car avoidance relative - enhanced distance check
+                let frontDistance = Infinity;
+                let frontSpeed = data.targetSpeed;
+                traffic.forEach(other => {
+                    if (other !== t && Math.abs(t.position.x - other.position.x) < CAR_WIDTH + 1) {
+                        const dz = other.position.z - t.position.z;
+                        if (dz > 0 && dz < frontDistance) {
+                            frontDistance = dz;
+                            frontSpeed = other.userData.velocityZ;
+                        }
+                    }
+                });
+                const avoidanceThreshold = data.isRash ? CAR_LENGTH + 1 : CAR_LENGTH + 4; // Rash tailgate even closer
+                if (frontDistance < avoidanceThreshold) {
+                    const relativeSpeed = data.velocityZ - frontSpeed;
+                    if (relativeSpeed > 0) {
+                        // Less braking for rash
+                        const brakeMultiplier = (avoidanceThreshold - frontDistance) / (data.isRash ? 1.5 : 3);
+                        data.velocityZ -= BRAKE_FORCE * brakeMultiplier * (data.isRash ? 0.5 : 1);
+                    }
+                }
+
+                // Traffic lane change logic (similar to player, but per-car timer)
+                let trafficRedLightAhead = false;
+                signalGroups.forEach(sg => {
+                    const dz = sg.group.position.z - t.position.z;
+                    if (dz > 0 && dz < STOP_DISTANCE && sg.signal.state === 'red') {
+                        trafficRedLightAhead = true;
+                    }
+                });
+                if ((!trafficRedLightAhead || data.isRash) && !data.isLaneChanging) { // Rash change even on red
+                    data.laneChangeTimer++;
+                    if (data.laneChangeTimer > data.laneChangeInterval) {
+                        data.laneChangeTimer = 0;
+                        data.laneChangeInterval = data.isRash ? 150 + Math.random() * 300 : 900 + Math.random() * 1800; // Reset, very short for rash
+                        let currentLaneIndex = laneCenters.reduce((bestIdx, center, idx, arr) => 
+                            Math.abs(center - t.position.x) < Math.abs(arr[bestIdx] - t.position.x) ? idx : bestIdx, 0
+                        );
+                        const directions = [];
+                        if (currentLaneIndex > 0) directions.push(-1);
+                        if (currentLaneIndex < laneCenters.length - 1) directions.push(1);
+                        if (directions.length > 0) {
+                            const dir = directions[Math.floor(Math.random() * directions.length)];
+                            const newIndex = currentLaneIndex + dir;
+                            const newTarget = laneCenters[newIndex];
+                            // Safety check - much looser for rash
+                            let safe = true;
+                            traffic.forEach(other => {
+                                if (other !== t) {
+                                    const dx = Math.abs(newTarget - other.position.x);
+                                    const dz = Math.abs(t.position.z - other.position.z);
+                                    if (dx < (data.isRash ? 1 : 2) && dz < (data.isRash ? 5 : 10)) safe = false; // Rash ignore closer cars
+                                }
+                            });
+                            if (safe || data.isRash) { // Rash force change even if not fully safe
+                                data.targetLaneX = newTarget;
+                                data.isLaneChanging = true;
+                                data.steeringAngle = (dir > 0 ? 0.15 : -0.15) * (data.isRash ? Math.PI / 3 : Math.PI / 6); // Much sharper for rash
+                            }
+                        }
+                    }
+                }
+
+                // Lane keeping for traffic (toward target lane)
+                const toCenter = data.targetLaneX - t.position.x;
+                let keepSteer = Math.atan2(toCenter, CAR_LENGTH / 2) * 0.5;
+                data.steeringAngle = THREE.MathUtils.lerp(data.steeringAngle, keepSteer, data.isRash ? 0.1 : 0.05); // Faster correction for rash
+                const lateralAccel = Math.tan(data.steeringAngle) * data.velocityZ * STEER_SPEED * (data.isRash ? 1.5 : 1); // Faster lateral for rash
+                data.velocityX += lateralAccel;
+                data.velocityX *= (1 - FRICTION * 2);
+                // End lane change and clamp to lane limits
+                if (Math.abs(toCenter) < 0.5) {
+                    data.isLaneChanging = false;
+                    data.velocityX = 0;
+                    t.position.x = THREE.MathUtils.clamp(t.position.x, laneCenters[0] - 1, laneCenters[laneCenters.length - 1] + 1);
+                    data.initialLaneIndex = laneCenters.indexOf(data.targetLaneX);
+                }
+
+                // Update relative position: move back by relative velocity
+                t.position.z -= (playerVelocityZ - data.velocityZ);
+                t.position.x += data.velocityX;
+
+                if (t.position.z < -20) {
+                    trafficToRemove.push(index);
+                }
+            });
+            // Remove after iteration and generate new
+            trafficToRemove.reverse().forEach(index => {
+                scene.remove(traffic[index]);
+                traffic.splice(index, 1);
+            });
+            // Always keep generating to maintain density
+            if (traffic.length < 10) {
+                createTraffic();
+            }
+
+            // Update pedestrians with dodging behavior
+            const pedsToRemove = [];
+            pedestrians.forEach((p, index) => {
+                // Check if car is in straight path (ahead in z, within x tolerance)
+                const pedDx = Math.abs(p.position.x - currentCarPos.x);
+                const pedDz = p.position.z - currentCarPos.z; // Positive if ped ahead
+                let inPath = pedDx < 4 && pedDz > 0 && pedDz < 15; // Car approaching from behind in path
+
+                if (inPath) {
+                    // Dodge: move ahead (increase z relative to road by reducing backward movement)
+                    p.dodgeSpeed = 0.01; // Forward boost
+                    // Removed sudden brake; handled smoothly in player physics
+                } else {
+                    // Resume normal
+                    p.dodgeSpeed = 0;
+                }
+
+                // Always move across (no stopping)
+                if (p.direction) p.position.x += p.direction * p.speed;
+                // Move backward with road, minus dodge
+                p.position.z -= (playerVelocityZ - p.dodgeSpeed);
+                // Remove if crossed or behind
+                if (Math.abs(p.position.x - (p.targetX || 0)) < 0.5 || p.position.z < -20) {
+                    pedsToRemove.push(index);
+                }
+            });
+            // Remove after iteration
+            pedsToRemove.reverse().forEach(index => {
+                scene.remove(pedestrians[index]);
+                pedestrians.splice(index, 1);
+            });
+
+            // Occasional smooth lane change - skip if red light ahead
+            if (!redLightAhead) {
+                laneChangeTimer++;
+                if (laneChangeTimer > laneChangeInterval && !isLaneChanging) {
+                    laneChangeTimer = 0;
+                    laneChangeInterval = 600 + Math.random() * 1200; // Reset interval
+                    // Find current index
+                    let currentLaneIndex = laneCenters.reduce((bestIdx, center, idx, arr) => 
+                        Math.abs(center - currentCarPos.x) < Math.abs(arr[bestIdx] - currentCarPos.x) ? idx : bestIdx, 0
+                    );
+                    // Random direction: left or right if possible
+                    const directions = [];
+                    if (currentLaneIndex > 0) directions.push(-1);
+                    if (currentLaneIndex < laneCenters.length - 1) directions.push(1);
+                    if (directions.length > 0) {
+                        const dir = directions[Math.floor(Math.random() * directions.length)];
+                        const newIndex = currentLaneIndex + dir;
+                        const newTarget = laneCenters[newIndex];
+                        // Quick safety check: no close car in target lane
+                        let safe = true;
+                        traffic.forEach(t => {
+                            const dx = Math.abs(newTarget - t.position.x);
+                            const dz = Math.abs(currentCarPos.z - t.position.z);
+                            if (dx < 2 && dz < 10) safe = false;
+                        });
+                        if (safe) {
+                            targetLaneX = newTarget;
+                            isLaneChanging = true;
+                            playerSteeringAngle = (dir > 0 ? 0.1 : -0.1)*Math.PI/6; // 30 deg steer
+                        }
+                    }
+                }
+            }
+
+            // Lane keeping: move toward target lane center smoothly (always steer toward target)
+            const toCenterKeep = targetLaneX - currentCarPos.x;
+            let keepSteer = Math.atan2(toCenterKeep, CAR_LENGTH / 2) * 0.5;
+            playerSteeringAngle = THREE.MathUtils.lerp(playerSteeringAngle, keepSteer, 0.05);
+            const lateralAccel = Math.tan(playerSteeringAngle) * playerVelocityZ * STEER_SPEED;
+            playerVelocityX += lateralAccel;
+
+            // Player longitudinal physics
+            let targetSpeed = 0.15; // Faster default
+            signalGroups.forEach(sg => {
+                const s = sg.signal;
+                const dz = sg.group.position.z - currentCarPos.z; // Relative
+                if (dz > 0 && dz < STOP_DISTANCE) { // Closer for precise stop
+                    if (s.state === 'red') targetSpeed = 0;
+                    else if (s.state === 'yellow') targetSpeed = 0.05;
+                }
+            });
+
+            // Collision avoidance
+            let minDistance = Infinity;
+            traffic.forEach(t => {
+                const dx = Math.abs(currentCarPos.x - t.position.x);
+                const dz = t.position.z - currentCarPos.z; // Relative ahead
+                if (dx < CAR_WIDTH && dz > 0 && dz < 10) {
+                    minDistance = Math.min(minDistance, dz);
+                }
+            });
+            if (minDistance < 8) targetSpeed = Math.min(targetSpeed, 0.05);
+
+            // Pedestrian detection for smooth braking
+            let pedestrianAhead = false;
+            let pedestrianDistance = Infinity;
+            pedestrians.forEach(p => {
+                const dx = Math.abs(currentCarPos.x - p.position.x);
+                const dz = p.position.z - currentCarPos.z;
+                if (dz > 0 && dz < 15 && dx < 4) {
+                    pedestrianAhead = true;
+                    pedestrianDistance = Math.min(pedestrianDistance, dz);
+                }
+            });
+            let pedestrianTargetSpeed = targetSpeed;
+            if (pedestrianAhead) {
+                // Smooth reduction: target low speed, additional gentle braking
+                pedestrianTargetSpeed = 0.02; // Crawl speed
+            }
+
+            // Smoother Acceleration/Braking - stronger braking for red lights
+            let desiredSpeed = pedestrianTargetSpeed;
+            let accel = (desiredSpeed - playerVelocityZ) * ACCELERATION;
+            if (desiredSpeed < playerVelocityZ * 0.8) { // If need to slow down significantly
+                let brakeStrength = 0.005;
+                if (redLightAhead) {
+                    brakeStrength = 0.015; // Stronger braking specifically for red lights
+                }
+                accel -= playerVelocityZ * brakeStrength;
+            }
+            playerVelocityZ += accel;
+            playerVelocityZ *= (1 - FRICTION);
+            playerVelocityZ = Math.max(0, playerVelocityZ);
+
+            // Front car avoidance relative - enhanced
+            let playerFrontDistance = Infinity;
+            let playerFrontSpeed = desiredSpeed;
+            traffic.forEach(t => {
+                const dx = Math.abs(currentCarPos.x - t.position.x);
+                const dz = t.position.z - currentCarPos.z;
+                if (dx < CAR_WIDTH + 1 && dz > 0 && dz < playerFrontDistance) {
+                    playerFrontDistance = dz;
+                    playerFrontSpeed = t.userData.velocityZ;
+                }
+            });
+            if (playerFrontDistance < CAR_LENGTH + 4) {
+                const relativeSpeed = playerVelocityZ - playerFrontSpeed;
+                if (relativeSpeed > 0) {
+                    const brakeMultiplier = (CAR_LENGTH + 4 - playerFrontDistance) / 3;
+                    playerVelocityZ -= BRAKE_FORCE * brakeMultiplier;
+                }
+            }
+
+            // Emergency braking system
+            let emergencyBrake = false;
+            traffic.forEach(t => {
+                const dx = Math.abs(currentCarPos.x - t.position.x);
+                const dz = t.position.z - currentCarPos.z;
+                if (dx < CAR_WIDTH / 2 && dz > 0 && dz < 2) { // Very close to front car
+                    emergencyBrake = true;
+                }
+            });
+            pedestrians.forEach(p => {
+                const dx = Math.abs(currentCarPos.x - p.position.x);
+                const dz = p.position.z - currentCarPos.z;
+                if (dx < 1 && dz > 0 && dz < 3) { // Very close to pedestrian
+                    emergencyBrake = true;
+                }
+            });
+            if (emergencyBrake) {
+                playerVelocityZ -= EMERGENCY_BRAKE_FORCE; // Apply strong deceleration
+                playerVelocityZ = Math.max(0, playerVelocityZ); // Ensure no negative velocity
+            }
+
+            // Lateral damping
+            playerVelocityX *= (1 - FRICTION * 2);
+
+            // Update player x (z fixed at 0)
+            if (playerCar) {
+                playerCar.position.x += playerVelocityX;
+                // Clamp to lane limits for safety
+                playerCar.position.x = THREE.MathUtils.clamp(playerCar.position.x, laneCenters[0] - 1, laneCenters[laneCenters.length - 1] + 1);
+                // No rotation for smooth lane change without inclining
+                // Check if reached target lane to end lane change
+                const toCenter = targetLaneX - playerCar.position.x;
+                if (Math.abs(toCenter) < 0.5) {
+                    isLaneChanging = false;
+                    playerVelocityX = 0; // Snap to straight
+                }
+            }
+
+            // Enhanced overtaking logic: prefer right lane, check clear path - skip if red light ahead
+            let currentLaneIndex = laneCenters.reduce((bestIdx, center, idx, arr) => 
+                Math.abs(center - currentCarPos.x) < Math.abs(arr[bestIdx] - currentCarPos.x) ? idx : bestIdx, 0
+            );
+
+            let needOvertake = false;
+            let slowAheadDistance = Infinity;
+            let frontSlowCar = null;
+            traffic.forEach(t => {
+                const dx = Math.abs(currentCarPos.x - t.position.x);
+                const dz = t.position.z - currentCarPos.z;
+                const tSpeed = t.userData ? t.userData.velocityZ : 0.1;
+                if (dx < 2 && dz > 0 && dz < 20 && tSpeed < playerVelocityZ - 0.01) {
+                    needOvertake = true;
+                    if (dz < slowAheadDistance) {
+                        slowAheadDistance = dz;
+                        frontSlowCar = t;
+                    }
+                }
+            });
+
+            if (!redLightAhead && needOvertake && currentLaneIndex < 4 && !isLaneChanging) { // Not in rightmost lane
+                // Check if right lane is clear (no car within 15 units ahead)
+                let rightLaneClear = true;
+                const rightLaneX = laneCenters[currentLaneIndex + 1];
+                traffic.forEach(t => {
+                    const dx = Math.abs(rightLaneX - t.position.x);
+                    const dz = t.position.z - currentCarPos.z;
+                    if (dx < 2 && dz > 0 && dz < 15) {
+                        rightLaneClear = false;
+                    }
+                });
+                if (rightLaneClear) {
+                    targetLaneX = rightLaneX;
+                    isLaneChanging = true;
+                    playerSteeringAngle = Math.PI / 6; // Right steer
+                } else {
+                    // Slow down to match if can't overtake
+                    if (frontSlowCar) {
+                        const slowSpeed = frontSlowCar.userData.velocityZ;
+                        playerVelocityZ = Math.min(playerVelocityZ, slowSpeed + 0.005);
+                    }
+                }
+            } else if (redLightAhead && needOvertake) {
+                // Just slow down
+                playerVelocityZ = Math.min(playerVelocityZ, 0.02);
+            }
+
+            // Immediate collision avoidance (reactive) - allow even on red if imminent
+            let minDistanceImmediate = Infinity;
+            traffic.forEach(t => {
+                const dx = Math.abs(currentCarPos.x - t.position.x);
+                const dz = Math.abs(t.position.z - currentCarPos.z);
+                if (dx < CAR_WIDTH && dz < 10) {
+                    const distance = dz;
+                    if (distance < minDistanceImmediate) minDistanceImmediate = distance;
+                    if (distance < 5) {
+                        // Emergency: try right first, then left
+                        let newLaneIndex = -1;
+                        if (currentLaneIndex < laneCenters.length - 1) {
+                            const rightX = laneCenters[currentLaneIndex + 1];
+                            let rightBlocked = false;
+                            traffic.forEach(ob => {
+                                if (Math.abs(rightX - ob.position.x) < CAR_WIDTH && Math.abs(currentCarPos.z - ob.position.z) < 10) rightBlocked = true;
+                            });
+                            if (!rightBlocked) newLaneIndex = currentLaneIndex + 1;
+                        }
+                        if (newLaneIndex === -1 && currentLaneIndex > 0) {
+                            newLaneIndex = currentLaneIndex - 1;
+                        }
+                        if (newLaneIndex !== -1) {
+                            targetLaneX = laneCenters[newLaneIndex];
+                            isLaneChanging = true;
+                            playerSteeringAngle = (newLaneIndex > currentLaneIndex ? 1 : -1) * Math.PI / 4; // Sharp steer
+                        }
+                    }
+                }
+            });
+
+            // Update stats
+            updateStats();
+
+            renderer.render(scene, camera);
+        }
+
+        // Event listeners for controls
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const welcomeDiv = document.getElementById('welcome');
+        const thankYouDiv = document.getElementById('thankYou');
+        const restartBtn = document.getElementById('restartBtn');
+        const simulationCanvas = document.getElementById('simulationCanvas');
+
+        startBtn.addEventListener('click', () => {
+            welcomeDiv.style.opacity = '0';
+            setTimeout(() => {
+                welcomeDiv.style.display = 'none';
+                simulationCanvas.style.opacity = '1';
+                statsDiv.style.opacity = '1';
+                stopBtn.style.display = 'block';
+                isRunning = true;
+                animate();
+            }, 500);
+        });
+
+        stopBtn.addEventListener('click', () => {
+            isRunning = false;
+            stopBtn.style.display = 'none';
+            simulationCanvas.style.opacity = '0';
+            statsDiv.style.opacity = '0';
+            setTimeout(() => {
+                thankYouDiv.style.display = 'flex';
+                thankYouDiv.style.opacity = '1';
+            }, 500);
+        });
+
+        restartBtn.addEventListener('click', () => {
+            window.location.reload();
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
